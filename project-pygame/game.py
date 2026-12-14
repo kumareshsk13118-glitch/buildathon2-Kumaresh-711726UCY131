@@ -1,107 +1,115 @@
-"""
-My Buildathon 2 project (Pygame)
-TODO: change this line to your game's name
-
-Run (terminal inside the project-pygame folder):
-    python game.py
-
-This boilerplate already works: a start screen, a player you move with the arrow keys,
-and a game-over screen. Fill in the TODOs to turn it into YOUR game.
-
-Game states:  "start"  ->  SPACE  ->  "playing"  ->  (your rule)  ->  "game_over"  ->  SPACE  ->  "playing"
-"""
-import random      # for random positions: random.randint(0, WIDTH - 40)
-
 import pygame
+import random
+import sys
 
-# ---------- Setup ----------
 pygame.init()
-WIDTH, HEIGHT = 800, 600
+
+WIDTH, HEIGHT = 800, 500
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("My Game")          # TODO: your game's name
+pygame.display.set_caption("Gravity Escape")
+
 clock = pygame.time.Clock()
-font = pygame.font.SysFont(None, 36)
-big_font = pygame.font.SysFont(None, 80)
+font = pygame.font.SysFont("Arial", 30)
 
-# Colours (R, G, B). TODO: choose your own
-BG = (24, 26, 38)
+BLACK = (10, 10, 30)
 WHITE = (255, 255, 255)
-PLAYER_COLOR = (80, 200, 255)
-GOLD = (255, 210, 0)
+CYAN = (0, 220, 255)
+RED = (255, 70, 70)
+YELLOW = (255, 220, 0)
 
-PLAYER_SPEED = 7
+player = pygame.Rect(100, 220, 40, 40)
+gravity = 1
+velocity = 0
+score = 0
+game_over = False
 
+obstacles = []
+coins = []
 
-def reset_game():
-    """Set every game variable back to its starting value (start and restart)."""
-    global player, score
-    player = pygame.Rect(WIDTH // 2 - 25, HEIGHT - 80, 50, 50)
-    score = 0
-    # TODO: reset your own variables here too (list of enemies, lives, timer...)
-    # Remember to add their names to the "global" line above.
+for i in range(5):
+    obstacles.append(
+        pygame.Rect(400 + i * 200, random.randint(50, 400), 35, 80)
+    )
 
+for i in range(5):
+    coins.append(
+        pygame.Rect(500 + i * 200, random.randint(50, 430), 20, 20)
+    )
 
-def draw_text(text, the_font, color, center_y):
-    """Draw text centred horizontally at height center_y."""
-    surface = the_font.render(text, True, color)
-    screen.blit(surface, surface.get_rect(center=(WIDTH // 2, center_y)))
-
-
-reset_game()
-state = "start"
 running = True
 
-# ---------- Game loop ----------
 while running:
-    # ===== 1. EVENTS =====
+
+    screen.fill(BLACK)
+
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
-            if state in ("start", "game_over"):
-                reset_game()
-                state = "playing"
-        # TEMPORARY: press Q to test the game-over screen. Remove it when you add your own rule.
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_q and state == "playing":
-            state = "game_over"
 
-    # ===== 2. UPDATE =====
-    if state == "playing":
-        keys = pygame.key.get_pressed()
-        if keys[pygame.K_LEFT]:
-            player.x -= PLAYER_SPEED
-        if keys[pygame.K_RIGHT]:
-            player.x += PLAYER_SPEED
-        if keys[pygame.K_UP]:
-            player.y -= PLAYER_SPEED
-        if keys[pygame.K_DOWN]:
-            player.y += PLAYER_SPEED
-        player.clamp_ip(screen.get_rect())      # stay inside the window
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_SPACE and not game_over:
+                gravity *= -1
 
-        # TODO: move your objects (falling items, enemies, bullets...)
-        # TODO: check collisions with player.colliderect(other_rect)
-        # TODO: change the score:  score += 1
-        # TODO: your game-over rule, e.g.  if lives == 0: state = "game_over"
+            if event.key == pygame.K_r and game_over:
+                pygame.quit()
+                sys.exit()
 
-    # ===== 3. DRAW =====
-    screen.fill(BG)
+    if not game_over:
 
-    if state == "start":
-        draw_text("MY GAME", big_font, GOLD, 230)              # TODO: your game's name
-        draw_text("Arrow keys to move", font, WHITE, 320)      # TODO: your instructions
-        draw_text("Press SPACE to start", font, WHITE, 370)
+        velocity += 0.5 * gravity
+        player.y += int(velocity)
 
-    elif state == "playing":
-        pygame.draw.rect(screen, PLAYER_COLOR, player, border_radius=8)
-        # TODO: draw your objects here
-        screen.blit(font.render(f"Score: {score}", True, WHITE), (10, 10))
+        if player.top <= 0 or player.bottom >= HEIGHT:
+            game_over = True
 
-    else:  # game_over
-        draw_text("GAME OVER", big_font, (255, 90, 90), 230)
-        draw_text(f"Score: {score}", font, WHITE, 320)
-        draw_text("Press SPACE to play again", font, WHITE, 370)
+        for obstacle in obstacles:
+            obstacle.x -= 5
 
-    pygame.display.flip()
+            if obstacle.right < 0:
+                obstacle.x = WIDTH + random.randint(100, 300)
+                obstacle.y = random.randint(50, 400)
+
+            if player.colliderect(obstacle):
+                game_over = True
+
+            pygame.draw.rect(screen, RED, obstacle)
+
+        for coin in coins:
+            coin.x -= 5
+
+            if coin.right < 0:
+                coin.x = WIDTH + random.randint(100, 300)
+                coin.y = random.randint(50, 430)
+
+            if player.colliderect(coin):
+                score += 1
+                coin.x = WIDTH + random.randint(300, 500)
+
+            pygame.draw.ellipse(screen, YELLOW, coin)
+
+        pygame.draw.rect(screen, CYAN, player)
+
+        score_text = font.render(
+            "Score: " + str(score), True, WHITE
+        )
+        screen.blit(score_text, (20, 20))
+
+        instruction = font.render(
+            "SPACE = Change Gravity", True, WHITE
+        )
+        screen.blit(instruction, (400, 20))
+
+    else:
+        text = font.render("GAME OVER!", True, RED)
+        screen.blit(text, (300, 200))
+
+        restart = font.render(
+            "Press R to Exit", True, WHITE
+        )
+        screen.blit(restart, (300, 250))
+
+    pygame.display.update()
     clock.tick(60)
 
 pygame.quit()
+sys.exit()
